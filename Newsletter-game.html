@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Automation Manager</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #f0f7f9; --card: #ffffff; --teal: #0d9488; --teal-dark: #0f766e;
+  --teal-light: #ccfbf1; --teal-mid: #5eead4; --blue: #0369a1; --blue-light: #e0f2fe;
+  --ink: #0f2027; --muted: #64748b; --border: #e2e8f0;
+  --good: #0d9488; --bad: #e11d48; --warn: #d97706;
+}
+body {
+  font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--ink);
+  min-height: 100vh; display: flex; align-items: center; justify-content: center;
+  padding: 24px 20px; overflow-x: hidden;
+}
+body::before {
+  content:''; position:fixed; top:-150px; left:-150px; width:500px; height:500px;
+  border-radius:50%; background:radial-gradient(circle,rgba(13,148,136,.09),transparent 70%);
+  pointer-events:none; z-index:0;
+}
+body::after {
+  content:''; position:fixed; bottom:-120px; right:-120px; width:420px; height:420px;
+  border-radius:50%; background:radial-gradient(circle,rgba(3,105,161,.09),transparent 70%);
+  pointer-events:none; z-index:0;
+}
+.wrapper { position:relative; z-index:1; width:100%; max-width:660px; }
+
+/* HEADER */
+.header { text-align:center; margin-bottom:24px; }
+.badge {
+  display:inline-flex; align-items:center; gap:6px; background:var(--teal-light);
+  color:var(--teal); font-size:11px; font-weight:700; letter-spacing:.12em;
+  text-transform:uppercase; padding:5px 14px; border-radius:20px; margin-bottom:10px;
+  border:1px solid rgba(13,148,136,.2);
+}
+.title { font-family:'DM Serif Display',serif; font-size:clamp(1.9rem,6vw,2.8rem); line-height:1.1; color:var(--ink); letter-spacing:-.02em; }
+.title em { color:var(--teal); font-style:italic; }
+.subtitle { margin-top:8px; color:var(--muted); font-size:.9rem; font-weight:500; }
+
+/* HEALTH BAR */
+.health-wrap {
+  background:var(--card); border:1px solid var(--border); border-radius:14px;
+  padding:14px 20px; margin-bottom:20px; display:flex; align-items:center; gap:16px;
+  box-shadow:0 1px 4px rgba(0,0,0,.05);
+}
+.health-label { font-size:.72rem; font-weight:700; text-transform:uppercase; letter-spacing:.1em; color:var(--muted); white-space:nowrap; }
+.health-bar-outer { flex:1; height:10px; background:var(--border); border-radius:10px; overflow:hidden; }
+.health-bar-inner { height:100%; border-radius:10px; background:linear-gradient(90deg,var(--teal),var(--blue)); transition:width .7s cubic-bezier(.4,0,.2,1),background .5s; width:50%; }
+.health-score { font-family:'DM Serif Display',serif; font-size:1.1rem; color:var(--teal); min-width:42px; text-align:right; transition:color .4s; }
+.health-delta { font-size:.78rem; font-weight:700; border-radius:6px; padding:2px 8px; opacity:0; transition:opacity .3s; white-space:nowrap; }
+.health-delta.show { opacity:1; }
+.health-delta.up { background:rgba(13,148,136,.12); color:var(--good); }
+.health-delta.down { background:rgba(225,29,72,.1); color:var(--bad); }
+
+/* STEP DOTS */
+.step-dots { display:flex; justify-content:center; gap:8px; margin-bottom:20px; }
+.dot { width:8px; height:8px; border-radius:50%; background:var(--border); transition:all .3s; }
+.dot.done { background:var(--teal-mid); }
+.dot.active { background:var(--teal); width:22px; border-radius:4px; }
+
+/* CARD */
+.card { background:var(--card); border:1px solid var(--border); border-radius:20px; overflow:hidden; box-shadow:0 4px 6px rgba(0,0,0,.04),0 12px 40px rgba(13,148,136,.07); }
+.card-top-bar { height:4px; background:linear-gradient(90deg,var(--teal),var(--blue)); }
+
+/* SCENE */
+.scene-panel { padding:32px 36px 28px; }
+.scene-meta { display:flex; align-items:center; gap:10px; margin-bottom:18px; }
+.scene-num { font-size:.7rem; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--teal); background:var(--teal-light); padding:3px 10px; border-radius:20px; }
+.scene-tag { font-size:.7rem; font-weight:600; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); }
+.character { display:flex; align-items:flex-start; gap:14px; margin-bottom:22px; }
+.char-avatar { width:46px; height:46px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:1.5rem; flex-shrink:0; border:1.5px solid var(--border); }
+.char-bubble { background:#f8fafc; border:1px solid var(--border); border-radius:4px 14px 14px 14px; padding:13px 16px; flex:1; }
+.char-name { font-size:.72rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin-bottom:5px; }
+.char-text { font-size:.95rem; line-height:1.6; color:var(--ink); }
+.scene-situation { background:linear-gradient(135deg,var(--blue-light),var(--teal-light)); border:1px solid rgba(13,148,136,.18); border-radius:14px; padding:18px 20px; margin-bottom:26px; }
+.situation-label { font-size:.68rem; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--blue); margin-bottom:8px; }
+.situation-text { font-family:'DM Serif Display',serif; font-size:clamp(1rem,2.5vw,1.15rem); line-height:1.55; color:var(--ink); }
+.choices-label { font-size:.72rem; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); margin-bottom:12px; }
+.choices { display:grid; gap:10px; }
+.choice-btn {
+  display:flex; align-items:flex-start; gap:14px; background:#f8fafc;
+  border:1.5px solid var(--border); border-radius:14px; padding:16px 18px;
+  cursor:pointer; text-align:left; transition:all .2s; width:100%;
+}
+.choice-btn:hover { background:var(--teal-light); border-color:var(--teal); transform:translateX(5px); box-shadow:0 4px 16px rgba(13,148,136,.15); }
+.choice-letter {
+  width:28px; height:28px; flex-shrink:0; background:var(--blue-light);
+  border:1.5px solid rgba(3,105,161,.2); border-radius:8px; display:flex;
+  align-items:center; justify-content:center; font-size:.78rem; font-weight:700; color:var(--blue); transition:all .2s;
+}
+.choice-btn:hover .choice-letter { background:var(--teal); border-color:var(--teal); color:#fff; }
+.choice-title { font-size:.95rem; font-weight:700; color:var(--ink); margin-bottom:3px; }
+.choice-desc { font-size:.82rem; color:var(--muted); font-weight:500; line-height:1.5; }
+
+/* CONSEQUENCE */
+.consequence-panel { padding:28px 36px 32px; animation:fadeUp .4s ease; }
+.consequence-header { display:flex; align-items:center; gap:12px; margin-bottom:20px; }
+.consequence-icon { font-size:2rem; }
+.consequence-title { font-family:'DM Serif Display',serif; font-size:1.3rem; color:var(--ink); }
+.consequence-title.good { color:var(--good); }
+.consequence-title.bad { color:var(--bad); }
+.consequence-title.mixed { color:var(--warn); }
+.consequence-body { font-size:.95rem; line-height:1.7; color:var(--ink); margin-bottom:20px; }
+.impact-pills { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:24px; }
+.pill { display:flex; align-items:center; gap:5px; font-size:.78rem; font-weight:700; padding:5px 12px; border-radius:20px; }
+.pill.positive { background:rgba(13,148,136,.1); color:var(--good); border:1px solid rgba(13,148,136,.2); }
+.pill.negative { background:rgba(225,29,72,.08); color:var(--bad); border:1px solid rgba(225,29,72,.15); }
+.pill.neutral { background:var(--blue-light); color:var(--blue); border:1px solid rgba(3,105,161,.2); }
+.insight-box { background:linear-gradient(135deg,#f0fdf4,var(--teal-light)); border:1px solid rgba(13,148,136,.2); border-left:4px solid var(--teal); border-radius:0 12px 12px 0; padding:14px 18px; margin-bottom:24px; }
+.insight-box.warn { background:linear-gradient(135deg,#fffbeb,#fef3c7); border-color:rgba(217,119,6,.3); border-left-color:var(--warn); }
+.insight-label { font-size:.68rem; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--teal); margin-bottom:5px; }
+.insight-box.warn .insight-label { color:var(--warn); }
+.insight-text { font-size:.88rem; color:var(--ink); line-height:1.6; font-weight:500; }
+.btn-continue { width:100%; padding:14px; border-radius:12px; background:var(--teal); color:#fff; font-family:'DM Sans',sans-serif; font-size:.97rem; font-weight:700; border:none; cursor:pointer; transition:all .2s; box-shadow:0 4px 16px rgba(13,148,136,.25); }
+.btn-continue:hover { background:var(--teal-dark); transform:translateY(-2px); box-shadow:0 8px 24px rgba(13,148,136,.35); }
+
+/* INTRO */
+.intro-panel { padding:40px 36px; text-align:center; animation:fadeUp .5s ease; }
+.intro-graphic { font-size:3.2rem; margin-bottom:18px; display:block; animation:float 3s ease-in-out infinite; }
+@keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-8px)} }
+.intro-headline { font-family:'DM Serif Display',serif; font-size:clamp(1.3rem,4vw,1.7rem); color:var(--ink); margin-bottom:12px; }
+.intro-desc { color:var(--muted); font-size:.93rem; font-weight:500; max-width:400px; margin:0 auto 28px; line-height:1.7; }
+.intro-stats { display:flex; justify-content:center; gap:12px; margin-bottom:30px; flex-wrap:wrap; }
+.intro-stat { background:var(--teal-light); border:1px solid rgba(13,148,136,.2); border-radius:12px; padding:10px 18px; font-size:.82rem; font-weight:700; color:var(--teal); }
+.btn-start { padding:15px 52px; border-radius:12px; background:linear-gradient(135deg,var(--teal),var(--blue)); color:#fff; font-family:'DM Sans',sans-serif; font-size:1rem; font-weight:700; border:none; cursor:pointer; transition:all .2s; box-shadow:0 4px 20px rgba(13,148,136,.3); }
+.btn-start:hover { transform:translateY(-3px); box-shadow:0 10px 32px rgba(13,148,136,.4); }
+
+/* RESULTS */
+.results-panel { padding:36px; text-align:center; animation:fadeUp .5s ease; }
+.result-emoji { font-size:3rem; margin-bottom:16px; display:block; }
+.result-headline { font-family:'DM Serif Display',serif; font-size:clamp(1.5rem,5vw,2rem); margin-bottom:10px; }
+.result-subtitle { color:var(--muted); font-size:.93rem; font-weight:500; max-width:400px; margin:0 auto 28px; line-height:1.65; }
+.result-score-card { background:linear-gradient(135deg,var(--teal-light),var(--blue-light)); border:1px solid rgba(13,148,136,.2); border-radius:16px; padding:24px; margin-bottom:24px; }
+.result-score-num { font-family:'DM Serif Display',serif; font-size:3.5rem; line-height:1; }
+.result-score-label { font-size:.75rem; font-weight:700; text-transform:uppercase; letter-spacing:.1em; color:var(--muted); margin-top:4px; }
+.result-badges { display:flex; justify-content:center; gap:10px; flex-wrap:wrap; margin-bottom:28px; }
+.result-badge { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:10px 16px; font-size:.82rem; font-weight:600; color:var(--ink); }
+.btn-restart { padding:14px 42px; border-radius:12px; background:linear-gradient(135deg,var(--teal),var(--blue)); color:#fff; font-family:'DM Sans',sans-serif; font-size:.97rem; font-weight:700; border:none; cursor:pointer; transition:all .2s; box-shadow:0 4px 18px rgba(13,148,136,.3); }
+.btn-restart:hover { transform:translateY(-2px); box-shadow:0 8px 28px rgba(13,148,136,.4); }
+
+@keyframes fadeUp { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+.screen { display:none; }
+.screen.active { display:block; }
+@media(max-width:480px){ .scene-panel,.consequence-panel,.intro-panel,.results-panel{padding:24px 20px} }
+</style>
+</head>
+<body>
+<div class="wrapper">
+  <div class="header">
+    <div class="badge">📬 Monthly Newsletter · Interactive Edition</div>
+    <div class="title">The <em>Automation</em> Manager</div>
+    <div class="subtitle">5 decisions. Real consequences. How will your company fare?</div>
+  </div>
+
+  <div class="health-wrap" id="health-wrap" style="display:none">
+    <div class="health-label">Company Health</div>
+    <div class="health-bar-outer"><div class="health-bar-inner" id="health-bar"></div></div>
+    <div class="health-score" id="health-score">50</div>
+    <div class="health-delta" id="health-delta"></div>
+  </div>
+
+  <div class="step-dots" id="step-dots" style="display:none">
+    <div class="dot" id="dot-0"></div><div class="dot" id="dot-1"></div>
+    <div class="dot" id="dot-2"></div><div class="dot" id="dot-3"></div>
+    <div class="dot" id="dot-4"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-top-bar"></div>
+
+    <div id="screen-intro" class="screen active">
+      <div class="intro-panel">
+        <span class="intro-graphic">🏢</span>
+        <div class="intro-headline">You've just been hired as Automation Manager at TechFlow Inc.</div>
+        <div class="intro-desc">Over 5 real-world scenarios, you'll face the decisions that make or break automation programmes. Every choice has consequences. Choose wisely.</div>
+        <div class="intro-stats">
+          <div class="intro-stat">⚡ 5 Decisions</div>
+          <div class="intro-stat">📊 Live Health Tracker</div>
+          <div class="intro-stat">🎯 Real Consequences</div>
+        </div>
+        <button class="btn-start" onclick="startGame()">Start My Journey →</button>
+      </div>
+    </div>
+
+    <div id="screen-scene" class="screen">
+      <div class="scene-panel" id="scene-panel"></div>
+    </div>
+
+    <div id="screen-consequence" class="screen">
+      <div class="consequence-panel" id="consequence-panel"></div>
+    </div>
+
+    <div id="screen-results" class="screen">
+      <div class="results-panel" id="results-panel"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const SCENARIOS = [
+  {
+    tag:"Week 1 · Your First Challenge",
+    situation:"Your finance team spends 3 hours every day manually copying invoice data from PDFs into the ERP system. Errors are common, and the team is frustrated. What's your first move?",
+    character:{emoji:"👩‍💼",name:"Sarah, Finance Lead",text:"We've been doing this for two years. It's exhausting and I keep finding data mismatches at month-end. Please help us."},
+    choices:[
+      {letter:"A",title:"Deploy an RPA bot immediately",desc:"Get a quick win — automate the data entry this week.",impact:+20,outcome:"quick-win"},
+      {letter:"B",title:"Audit the process first",desc:"Spend a week mapping the workflow before automating anything.",impact:+30,outcome:"best-practice"},
+      {letter:"C",title:"Buy an off-the-shelf OCR tool",desc:"Purchase a pre-built solution without customising it.",impact:+5,outcome:"rushed"}
+    ],
+    consequences:{
+      "quick-win":{type:"mixed",icon:"⚡",title:"Fast, but fragile",body:"The RPA bot is live in 3 days and Sarah's team is thrilled. But by week 3, the bot breaks when the invoice template changes slightly — and nobody built in error handling. You spend the next week firefighting.",pills:[{label:"Time saved: 3hrs/day",type:"positive"},{label:"Bot fragility risk",type:"negative"},{label:"+20 Health",type:"neutral"}],insight:{type:"warn",label:"Lesson Learned",text:"Speed is great, but automating without process mapping often means automating the fragile parts too. Always build in exception handling."}},
+      "best-practice":{type:"good",icon:"🗺️",title:"Slow start, strong foundation",body:"Your audit reveals 3 unnecessary steps to eliminate entirely. When the bot launches, it handles 4x the volume with built-in error alerts. Sarah calls it a game changer.",pills:[{label:"Errors reduced 94%",type:"positive"},{label:"4x throughput",type:"positive"},{label:"+30 Health",type:"neutral"}],insight:{type:"good",label:"Pro Move",text:"The best automations remove waste before encoding it in a bot. A week of mapping saved months of rework."}},
+      "rushed":{type:"bad",icon:"📦",title:"Tool without a strategy",body:"The OCR tool works… sometimes. It misreads 15% of invoices, and Sarah's team now spends time verifying the tool's output instead of doing original data entry. Slower — and far more confusing.",pills:[{label:"15% error rate",type:"negative"},{label:"Team morale drops",type:"negative"},{label:"+5 Health",type:"neutral"}],insight:{type:"warn",label:"Watch Out",text:"Tools without process alignment create new problems. Technology only amplifies what's already there — good or bad."}}
+    }
+  },
+  {
+    tag:"Month 1 · Scaling Ambitions",
+    situation:"Leadership sees your early success and wants to automate 12 more processes simultaneously across 4 departments. The CEO is excited. Your team has capacity for 3.",
+    character:{emoji:"👨‍💻",name:"CEO David",text:"We've got momentum! Let's go all-in and automate everything this quarter. Can you make it happen?"},
+    choices:[
+      {letter:"A",title:"Say yes — stretch the team",desc:"Take on all 12. Push hard and deliver fast.",impact:-20,outcome:"overreach"},
+      {letter:"B",title:"Prioritise the top 3 by ROI",desc:"Focus on highest-impact processes. Present a clear roadmap for the rest.",impact:+25,outcome:"strategic"},
+      {letter:"C",title:"Hire contractors for the extra load",desc:"Bring in 3 contract developers to help scale faster.",impact:+10,outcome:"contractors"}
+    ],
+    consequences:{
+      "overreach":{type:"bad",icon:"🔥",title:"The team burns out",body:"Three months in, only 5 of 12 processes are live — and 2 have critical bugs. Two of your best engineers resign citing burnout. The CEO is disappointed and trust in the automation team erodes.",pills:[{label:"5/12 delivered",type:"negative"},{label:"2 resignations",type:"negative"},{label:"-20 Health",type:"neutral"}],insight:{type:"warn",label:"Hard Lesson",text:"Automation roadmaps fail when teams are stretched too thin. Quality always suffers before quantity does."}},
+      "strategic":{type:"good",icon:"🎯",title:"Focused and credible",body:"You deliver all 3 processes on time with full documentation. The ROI data converts the CEO from impatient to a strategic believer. The remaining 9 are now properly sequenced on a quarterly roadmap.",pills:[{label:"3/3 delivered perfectly",type:"positive"},{label:"Executive trust gained",type:"positive"},{label:"+25 Health",type:"neutral"}],insight:{type:"good",label:"Strategic Win",text:"Saying no to scope creep is a leadership skill. Delivering a smaller number excellently builds more credibility than many things poorly."}},
+      "contractors":{type:"mixed",icon:"🤝",title:"Volume up, knowledge fragile",body:"8 of 12 get delivered, but the contractor-built ones have minimal documentation. When contractors leave, your team can't maintain them. Two break within 60 days.",pills:[{label:"8/12 delivered",type:"positive"},{label:"Knowledge transfer gap",type:"negative"},{label:"+10 Health",type:"neutral"}],insight:{type:"warn",label:"Watch Out",text:"Contractors scale capacity but not knowledge. Always require documentation and pair them with internal engineers."}}
+    }
+  },
+  {
+    tag:"Month 3 · The Human Question",
+    situation:"Your customer service automation reduced ticket resolution time by 60%. But 4 agents whose roles are now fully automated are waiting to hear about their future at the company.",
+    character:{emoji:"👩‍🦱",name:"HR Director Maya",text:"These are valued employees. How we handle this moment will define our culture — and whether anyone trusts the next automation project."},
+    choices:[
+      {letter:"A",title:"Let them go — efficiency first",desc:"The business case is clear. Automate and restructure.",impact:-25,outcome:"layoffs"},
+      {letter:"B",title:"Reskill and redeploy them",desc:"Invest in retraining them to manage and improve automations.",impact:+30,outcome:"reskill"},
+      {letter:"C",title:"Create a hybrid role",desc:"They handle exceptions and edge cases the bot can't.",impact:+20,outcome:"hybrid"}
+    ],
+    consequences:{
+      "layoffs":{type:"bad",icon:"📉",title:"Efficiency gained, culture lost",body:"Word spreads fast. In the next all-hands, employees openly question whether automation is safe for their roles. Three high-performers quietly start job hunting. Your next project faces quiet resistance.",pills:[{label:"Short-term cost saving",type:"positive"},{label:"Culture damage",type:"negative"},{label:"Future project resistance",type:"negative"}],insight:{type:"warn",label:"Critical Insight",text:"Automation ROI calculations rarely include the cost of culture erosion and talent flight. People remember how automation was handled."}},
+      "reskill":{type:"good",icon:"🌱",title:"The automation-aware team",body:"Two months later, three of the four agents are your best bot monitors — catching errors and suggesting improvements. One becomes a junior RPA developer. The story becomes a company-wide example of automation done right.",pills:[{label:"Internal talent retained",type:"positive"},{label:"Cultural trust built",type:"positive"},{label:"Future projects welcomed",type:"positive"}],insight:{type:"good",label:"Best Practice",text:"The most successful automation programmes treat humans as partners, not casualties. Reskilled employees become your most valuable automation advocates."}},
+      "hybrid":{type:"good",icon:"⚙️",title:"Human + bot teamwork",body:"The hybrid model works beautifully. The agents handle the 8% of edge cases the bot can't, and their feedback improves the bot's accuracy by 22% over 6 weeks. Customers notice the quality improvement.",pills:[{label:"22% accuracy improvement",type:"positive"},{label:"Zero attrition",type:"positive"},{label:"Customer satisfaction up",type:"positive"}],insight:{type:"good",label:"Smart Design",text:"Human-in-the-loop isn't a workaround — it's a feature. People catch what bots miss, and that feedback makes the automation smarter over time."}}
+    }
+  },
+  {
+    tag:"Month 5 · The Data Problem",
+    situation:"Your new automation pipeline needs customer data from 3 systems. IT security flags that a proper data governance review will take 6 weeks. Your stakeholder wants it live in 2.",
+    character:{emoji:"🔒",name:"IT Security, Raj",text:"I know it feels slow, but we've had two data incidents this year already. A governance review isn't optional — it's protection."},
+    choices:[
+      {letter:"A",title:"Find a workaround — go live now",desc:"Use a temporary data access method to hit the deadline.",impact:-30,outcome:"bypass"},
+      {letter:"B",title:"Respect the review — reset expectations",desc:"Push the timeline and bring the stakeholder along on the why.",impact:+25,outcome:"governance"},
+      {letter:"C",title:"Reduce the data scope to go faster",desc:"Launch with 80% of the data to clear security review faster.",impact:+15,outcome:"phased"}
+    ],
+    consequences:{
+      "bypass":{type:"bad",icon:"🚨",title:"A costly shortcut",body:"You go live on time. Three weeks later, an audit reveals the temporary access method left customer PII exposed. Legal costs, a regulatory fine, and a mandatory shutdown of the automation follow.",pills:[{label:"Regulatory fine issued",type:"negative"},{label:"Automation shut down",type:"negative"},{label:"Reputation damage",type:"negative"}],insight:{type:"warn",label:"Non-Negotiable",text:"Data governance is not a bureaucratic hurdle. Shortcuts around security create liabilities that dwarf any efficiency gain."}},
+      "governance":{type:"good",icon:"🛡️",title:"Slow is smooth, smooth is fast",body:"The 6-week wait frustrates the stakeholder, but the governance review uncovers a data quality issue that would have caused 30% error rates. When it launches, it's clean, compliant, and trusted.",pills:[{label:"Compliant & auditable",type:"positive"},{label:"Data quality issue caught",type:"positive"},{label:"Stakeholder trust earned",type:"positive"}],insight:{type:"good",label:"Long Game",text:"Security reviews often uncover more than security issues. They're a quality checkpoint disguised as a bottleneck."}},
+      "phased":{type:"mixed",icon:"📦",title:"Pragmatic compromise",body:"The reduced scope clears security in 3 weeks. The automation launches and delivers 70% of projected value. The remaining data connections are approved in phase 2. Everyone is satisfied.",pills:[{label:"On time with reduced scope",type:"positive"},{label:"Security team aligned",type:"positive"},{label:"Phase 2 still needed",type:"neutral"}],insight:{type:"good",label:"Smart Tradeoff",text:"Phased delivery is often the best answer to speed vs. safety tensions. Delivering value incrementally beats waiting for perfection — or rushing past compliance."}}
+    }
+  },
+  {
+    tag:"Month 7 · The Measurement Moment",
+    situation:"Your 6-month automation review is tomorrow. You've delivered 8 automations but the CFO is asking for hard ROI figures. Your tracking has been patchy — you have rough numbers but not rigorous ones.",
+    character:{emoji:"📊",name:"CFO Rachel",text:"I'm supportive of automation, but I need to justify the budget to the board. I need data, not stories. What can you show me?"},
+    choices:[
+      {letter:"A",title:"Present the rough estimates confidently",desc:"Polish the numbers you have and present them as solid ROI.",impact:-15,outcome:"overstate"},
+      {letter:"B",title:"Be transparent about the gaps",desc:"Present what you have, acknowledge limitations, and propose a proper measurement framework going forward.",impact:+20,outcome:"honest"},
+      {letter:"C",title:"Delay the review to gather better data",desc:"Ask for 3 more weeks to instrument proper tracking.",impact:+5,outcome:"delay"}
+    ],
+    consequences:{
+      "overstate":{type:"bad",icon:"📋",title:"The numbers unravel",body:"The board approves next year's budget based on your figures. Two months later, the finance team's own analysis reveals the true ROI is 40% lower than reported. Your credibility takes a serious hit.",pills:[{label:"Budget approved short-term",type:"positive"},{label:"Credibility damaged",type:"negative"},{label:"Future scrutiny increased",type:"negative"}],insight:{type:"warn",label:"Trust Warning",text:"Overstated ROI is a debt that always comes due. Automation programmes live and die on executive trust — and trust is built on honest numbers."}},
+      "honest":{type:"good",icon:"🤝",title:"Honesty builds a better programme",body:"Rachel appreciates the transparency. Together you agree on 5 KPIs going forward. She approves the budget anyway — and six months later, ironclad ROI data secures a 40% budget increase.",pills:[{label:"CFO trust established",type:"positive"},{label:"Measurement framework built",type:"positive"},{label:"40% budget increase later",type:"positive"}],insight:{type:"good",label:"Best Practice",text:"Measurement frameworks are infrastructure, not afterthoughts. Build them before the automation, not after the CFO asks."}},
+      "delay":{type:"mixed",icon:"⏳",title:"Better data, nervous CFO",body:"The extra 3 weeks produce better numbers, but Rachel is frustrated by the delay. She approves the budget at a flat level. She's supportive but wants proactive reporting next time — not reactive scrambling.",pills:[{label:"Accurate data presented",type:"positive"},{label:"CFO confidence slightly shaken",type:"negative"},{label:"Budget held flat",type:"neutral"}],insight:{type:"warn",label:"Key Takeaway",text:"Measurement should be built into every automation from day one. If you're scrambling before a review, the process needs to change — not the timeline."}}
+    }
+  }
+];
+
+let currentScene = 0, health = 50, choicesMade = [];
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+function startGame() {
+  document.getElementById('health-wrap').style.display = 'flex';
+  document.getElementById('step-dots').style.display = 'flex';
+  health = 50; choicesMade = [];
+  updateHealth(0); loadScene(0);
+}
+function updateDots(i) {
+  for (let j=0;j<5;j++) {
+    const d = document.getElementById('dot-'+j);
+    d.className='dot';
+    if(j<i) d.classList.add('done');
+    else if(j===i) d.classList.add('active');
+  }
+}
+function updateHealth(delta) {
+  health = Math.max(0, Math.min(100, health + delta));
+  const bar = document.getElementById('health-bar');
+  bar.style.width = health + '%';
+  bar.style.background = health >= 60 ? 'linear-gradient(90deg,#0d9488,#0369a1)' : health >= 35 ? 'linear-gradient(90deg,#d97706,#f59e0b)' : 'linear-gradient(90deg,#e11d48,#f43f5e)';
+  document.getElementById('health-score').textContent = health;
+  if (delta !== 0) {
+    const el = document.getElementById('health-delta');
+    el.textContent = (delta > 0 ? '▲ +' : '▼ ') + delta;
+    el.className = 'health-delta show ' + (delta > 0 ? 'up' : 'down');
+    setTimeout(() => el.classList.remove('show'), 2500);
+  }
+}
+function loadScene(index) {
+  currentScene = index; updateDots(index);
+  const s = SCENARIOS[index];
+  document.getElementById('scene-panel').innerHTML = `
+    <div class="scene-meta">
+      <div class="scene-num">Scene ${index+1} of 5</div>
+      <div class="scene-tag">${s.tag}</div>
+    </div>
+    <div class="character">
+      <div class="char-avatar">${s.character.emoji}</div>
+      <div class="char-bubble">
+        <div class="char-name">${s.character.name}</div>
+        <div class="char-text">${s.character.text}</div>
+      </div>
+    </div>
+    <div class="scene-situation">
+      <div class="situation-label">🎯 Your Situation</div>
+      <div class="situation-text">${s.situation}</div>
+    </div>
+    <div class="choices-label">What do you do?</div>
+    <div class="choices">${s.choices.map((c,i)=>`
+      <button class="choice-btn" onclick="selectChoice(${i})">
+        <div class="choice-letter">${c.letter}</div>
+        <div class="choice-content">
+          <div class="choice-title">${c.title}</div>
+          <div class="choice-desc">${c.desc}</div>
+        </div>
+      </button>`).join('')}
+    </div>`;
+  showScreen('screen-scene');
+}
+function selectChoice(choiceIndex) {
+  const s = SCENARIOS[currentScene];
+  const choice = s.choices[choiceIndex];
+  const con = s.consequences[choice.outcome];
+  choicesMade.push({impact: choice.impact, outcome: choice.outcome});
+  updateHealth(choice.impact);
+  document.getElementById('consequence-panel').innerHTML = `
+    <div class="consequence-header">
+      <div class="consequence-icon">${con.icon}</div>
+      <div class="consequence-title ${con.type}">${con.title}</div>
+    </div>
+    <div class="consequence-body">${con.body}</div>
+    <div class="impact-pills">${con.pills.map(p=>`<div class="pill ${p.type}">${p.label}</div>`).join('')}</div>
+    <div class="insight-box ${con.insight.type==='warn'?'warn':''}">
+      <div class="insight-label">${con.insight.label}</div>
+      <div class="insight-text">${con.insight.text}</div>
+    </div>
+    <button class="btn-continue" onclick="continueGame()">${currentScene < 4 ? 'Next Scenario →' : 'See My Results 🏆'}</button>`;
+  showScreen('screen-consequence');
+}
+function continueGame() {
+  currentScene < 4 ? loadScene(currentScene + 1) : showResults();
+}
+function showResults() {
+  updateDots(5);
+  const goodChoices = choicesMade.filter(c => c.impact >= 20).length;
+  const badChoices = choicesMade.filter(c => c.impact < 0).length;
+  let emoji, headline, subtitle, badge;
+  if (health >= 75) { emoji='🏆'; headline='Automation Leader'; subtitle="You navigated every challenge with strategy, empathy, and integrity. TechFlow is thriving — you're seen as the architect of a culture that embraces change the right way."; badge='Visionary Strategist'; }
+  else if (health >= 55) { emoji='🌟'; headline='Solid Practitioner'; subtitle="Mostly smart calls with a few rough patches. TechFlow has made real progress — and you've built enough trust to correct the missteps."; badge='Pragmatic Builder'; }
+  else if (health >= 35) { emoji='🔧'; headline='Work in Progress'; subtitle="Some wins, some costly mistakes. The programme is alive but credibility took hits. The good news: you now know exactly what to fix."; badge='Resilient Learner'; }
+  else { emoji='📚'; headline='Tough Lessons Learned'; subtitle="This round was brutal — but the best automation leaders often emerged from their hardest failures. Use these lessons and come back stronger."; badge='Battle-Tested Beginner'; }
+  const scoreColor = health >= 65 ? 'var(--teal)' : health >= 40 ? 'var(--warn)' : 'var(--bad)';
+  document.getElementById('results-panel').innerHTML = `
+    <span class="result-emoji">${emoji}</span>
+    <div class="result-headline">${headline}</div>
+    <div class="result-subtitle">${subtitle}</div>
+    <div class="result-score-card">
+      <div class="result-score-num" style="color:${scoreColor}">${health}</div>
+      <div class="result-score-label">Final Company Health Score</div>
+    </div>
+    <div class="result-badges">
+      <div class="result-badge">🏅 ${badge}</div>
+      <div class="result-badge">✅ ${goodChoices} great decision${goodChoices!==1?'s':''}</div>
+      <div class="result-badge">📖 ${badChoices} lesson${badChoices!==1?'s':''} learned</div>
+    </div>
+    <button class="btn-restart" onclick="restartGame()">🔄 Play Again</button>`;
+  showScreen('screen-results');
+}
+function restartGame() { startGame(); }
+</script>
+</body>
+</html>
